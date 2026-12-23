@@ -207,8 +207,9 @@ function tile(i,c){
  g.fillText(c,0,43);g.restore();g.setTransform(1,0,0,1,0,0);g.drawImage(atlas,pat[i]*192,177,192,6,0,88.5,96,3);
  if(cache.size>=240)cache.delete(cache.keys().next().value);cache.set(k,a);return a
 }
+const gap=Math.floor(cw*c.gap/100);
 function draw(i,a,b,p){
- const X=i%cols*cw,Y=Math.floor(i/cols)*ch,gap=Math.floor(cw*c.gap/100);
+ const X=i%cols*cw,Y=Math.floor(i/cols)*ch;
  ctx.setTransform(1,0,0,1,0,0);
  if(gap)ctx.clearRect(X,Y,cw,ch);
  ctx.setTransform((cw-gap)/96,0,0,(ch-gap)/180,X+Math.floor(gap/2),Y+Math.floor(gap/2));
