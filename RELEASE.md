@@ -1,3 +1,8 @@
-Første prototype til Home Assistant med 23 rammedesigns, rammeløs visning og materialer tegnet efter skærmens opløsning. Prøv især en bred ramme i børstet bronze eller krom.
+## FlapPulse 0.2.0
 
-Tavlen har 3 × 20 klapper, syv lydvalg og separat patina på ramme og klapper. Tryk på tavlen for at afprøve overgangen via sort. Se README for installation og kendte begrænsninger. Endnu ikke afprøvet på et fysisk Home Assistant-panel.
+- Arrange clocks, text and Home Assistant states or attributes on a grid up to 100 × 100 flaps.
+- Drag items and adjust their positions, sizes and character scale in whole cells.
+- Rotate pages with separate display times. Live readings update only the characters that change.
+- Use the English editor and keep existing Danish messages, frame settings and sound profiles.
+
+Open **Layout & pages** and choose **Create grid** to adapt an existing message. See the [README](https://github.com/direhawks/flappulse#readme) for examples and sizing limits.

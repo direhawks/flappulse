@@ -1,6 +1,6 @@
-# Lydkilder
+# Sound credits
 
-Korte, bearbejdede og genafspillede uddrag i mono, 24 kHz.
+Short samples edited and resampled to 24 kHz mono.
 
 - 01 · [Amtrak Flipboard Philadelphia video](https://commons.wikimedia.org/wiki/File:Amtrak_Flipboard_Philadelphia_video.webm) · Jack Ramsdale Photography · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
 - 03 · [Trenton Transit Center Solari board video July 2026](https://commons.wikimedia.org/wiki/File:Trenton_Transit_Center_Solari_board_video_July_2026.webm) · 4300streetcar · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
