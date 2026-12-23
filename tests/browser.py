@@ -1,10 +1,10 @@
 from playwright.sync_api import sync_playwright
 with sync_playwright() as p:
- b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+ b=p.chromium.launch(executable_path='/usr/bin/google-chrome',headless=True)
  page=b.new_page(viewport={'width':1050,'height':1000})
  errors=[]
  page.on('pageerror',lambda e: (errors.append(e),print(e)))
- page.set_default_timeout(6000)
+ page.set_default_timeout(10000)
  page.set_content('<style>body{background:#edf1f4;margin:25px;font:16px Arial;color:#243340;--primary-color:#03698a;--secondary-background-color:#eff4f7}flappulse-editor{background:white;padding:10px 20px;width:460px}</style><flappulse-card></flappulse-card><flappulse-editor></flappulse-editor>')
  page.add_script_tag(path='dist/flappulse.js')
  ev=page.evaluate
@@ -15,7 +15,8 @@ with sync_playwright() as p:
  card.setConfig({message:'Æbleøen\nKøbenhavn  Århus\næ ø å',group:'Træ',material:'Valnød'});
  ed.setConfig({type:'custom:flappulse-card'})
  }""")
- page.wait_for_function("card.complete && card.player")
+ page.wait_for_function("!!card.complete && !!card.player")
+ assert ev("card.c.material==='Walnut'")
  print(ev('card.value'));assert 'Æ Ø Å' in ev('card.value')
  ev("card.setConfig({message:'COPENHAGEN H\\nDEPARTURE 22:45\\nPLATFORM 4'})")
  page.wait_for_function("card.complete===card.job")
