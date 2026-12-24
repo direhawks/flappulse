@@ -1,4 +1,4 @@
-/* FlapPulse 0.2.1 | Sound sources, edited into short mono samples
+/* FlapPulse 0.2.2 | Sound sources, edited into short mono samples
 - 01 · [Amtrak Flipboard Philadelphia video](https://commons.wikimedia.org/wiki/File:Amtrak_Flipboard_Philadelphia_video.webm) · Jack Ramsdale Photography · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
 - 03 · [Trenton Transit Center Solari board video July 2026](https://commons.wikimedia.org/wiki/File:Trenton_Transit_Center_Solari_board_video_July_2026.webm) · 4300streetcar · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - 06 · [mab-bigboard-mono-lowcut.wav](https://freesound.org/people/mab/sounds/23025/) · mab · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
@@ -208,6 +208,10 @@ function tile(i,c){
  if(cache.size>=240)cache.delete(cache.keys().next().value);cache.set(k,a);return a
 }
 const gap=Math.floor(cw*c.gap/100);
+// Dense boards shade the moving flap in the same pass as each new glyph.
+const hinge=ctx.createLinearGradient(0,89,0,131);
+hinge.addColorStop(0,'rgba(0,0,0,.52)');
+hinge.addColorStop(1,'rgba(0,0,0,0)');
 function draw(i,a,b,p){
  const X=i%cols*cw,Y=Math.floor(i/cols)*ch;
  ctx.setTransform(1,0,0,1,0,0);
@@ -263,6 +267,7 @@ function queueSound(){
  if(more)soundTimer=setTimeout(queueSound,50)
 }
 const blank=Array(total).fill(' ');
+let pauseTimer;
 let current=blank,pending=blank,target=blank,phase='',reset=false;
 function begin(clear=false){
  phase=clear?'clear':'write';target=clear?blank:pending;run=[];
@@ -270,7 +275,10 @@ function begin(clear=false){
   if(current[i]===target[i])continue;
   const from=alpha.indexOf(current[i][0]),to=alpha.indexOf(target[i][0]);
   const n=(to-from+alpha.length)%alpha.length||1;
-  run.push({i,from,n,done:0,hit:1,tempo:.96+.08*random(i+7),delay:random(i+39)*1.3+(i%c.columns)*.03+Math.floor(i/c.columns)*.04})
+  // Stable motor speed, small per-cycle variation and no positional sweep.
+  const tempo=.91+.18*random(i+7)+.04*(Math.random()-.5);
+  const delay=Math.random()*.15*rate.value*tempo;
+  run.push({i,from,n,done:0,hit:1,tempo,delay})
  }
  if(!run.length)return;
  clock=0;stamp=performance.now();playing=true;
@@ -293,12 +301,19 @@ function tick(now){
   active++;
   const a=j?alpha[(s.from+j)%alpha.length]:current[i];
   const b=j+1===s.n?target[i]:alpha[(s.from+j+1)%alpha.length];
-  draw(i,a,b,total>1200?0:Math.pow(pos-j,1.25))
+  if(total>1200){
+   draw(i,a,a,0);
+   ctx.fillStyle=hinge;
+   ctx.fillRect(5,89,86,42)
+  }else draw(i,a,b,Math.pow(pos-j,1.25))
  }
 
  if(active){raf=requestAnimationFrame(tick);return}
  clearTimeout(soundTimer);current=target;playing=false;
- if(phase==='clear'){reset=false;begin()}
+ if(phase==='clear'&&pending.some(v=>v!==' ')){
+  playing=true;
+  pauseTimer=setTimeout(()=>{playing=false;reset=false;begin()},150)
+ }
  else if(current!==pending){begin(reset&&current.some(v=>v!==' '));reset=false}
 }
 function show(value,animate=true,viaBlack=!c.direct){
@@ -309,7 +324,7 @@ function show(value,animate=true,viaBlack=!c.direct){
 }
 
 return {show,get busy(){return playing},replay(){if(!muted&&c.volume)try{audioSetup()}catch{}if(!playing){if(c.direct){current=blank;still(current)}show(pending,true,!c.direct)}},
- stop(){clearTimeout(soundTimer);playing=false;cancelAnimationFrame(raf);for(let source of sources)source.stop();ac?.close?.();cache.clear()}}
+ stop(){clearTimeout(pauseTimer);clearTimeout(soundTimer);playing=false;cancelAnimationFrame(raf);for(let source of sources)source.stop();ac?.close?.();cache.clear()}}
 }
 class FlapPulse extends HTMLElement{
  static getStubConfig(){return {type:'custom:flappulse-card',message:defaults.message}}

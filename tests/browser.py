@@ -70,5 +70,29 @@ with sync_playwright() as p:
   print(rows,result)
   settled,draws,lead,busy=result
   assert not busy and rows*30<=settled==draws<=rows*165 and lead>.02
+ # Reset through blank, then check the first glyph across the full board width.
+ ev(r"""()=>card.setConfig({group:'Frameless',rows:25,columns:100,speed:18,
+   muted:true,message:Array(8).fill('A'.repeat(100)).join('\n')})""")
+ cycle=r"""async()=>{
+   const ctx=card.flaps.getContext('2d'),draw=ctx.drawImage;
+   const times=new Map();
+   ctx.drawImage=function(...args){
+    const {e,f}=this.getTransform(),key=e+','+f;
+    if(!times.has(key))times.set(key,{x:e,prev:0,last:0});
+    const t=times.get(key);t.prev=t.last;t.last=performance.now();
+    return draw.apply(this,args)
+   };
+   try{
+    card.unit.click();
+    while(card.player.busy)await new Promise(requestAnimationFrame);
+    const cells=[...times.values()],mid=card.flaps.width/2;
+    const mean=list=>list.reduce((sum,c)=>sum+c.last,0)/list.length;
+    return [cells.length,Math.min(...cells.map(c=>c.last))-Math.max(...cells.map(c=>c.prev)),
+      mean(cells.filter(c=>c.x>=mid))-mean(cells.filter(c=>c.x<mid))]
+   }finally{delete ctx.drawImage}
+ }"""
+ size,pause,skew=ev(cycle)
+ print('Reset cells, blank interval and right-left skew (ms)',size,pause,skew)
+ assert size==800 and pause>=145 and abs(skew)<55
  assert not errors, errors
  print('passed')
