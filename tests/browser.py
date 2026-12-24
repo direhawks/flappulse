@@ -48,5 +48,26 @@ with sync_playwright() as p:
  ev("card.setConfig({entity:'sensor.office',speed:18});card.hass={states:{'sensor.office':{state:'æøå'}}}")
  page.wait_for_function('!card.player.busy',timeout=12000)
  assert ev("card.value==='ÆØÅ'")
+ # Count actual canvas writes during direct replay, excluding the initial blank.
+ for rows in (25,50,100):
+  result=ev(r"""async rows=>{
+   card.setConfig({group:'Frameless',rows,columns:100,speed:18,direct:true,
+     message:Array(rows).fill('ABCDEFGHIJ'.repeat(3)).join('\n')});
+   const ctx=card.flaps.getContext('2d'),draw=ctx.drawImage;
+   const proto=AudioBufferSourceNode.prototype,start=proto.start;
+   let draws=0,lead=0;
+   ctx.drawImage=function(...args){draws++;return draw.apply(this,args)};
+   proto.start=function(t){lead=Math.max(lead,t-this.context.currentTime);return start.call(this,t)};
+   try{
+    card.unit.click();draws=0;
+    for(let i=0;i<240&&card.player.busy;i++)await new Promise(requestAnimationFrame);
+    const settled=draws;
+    await new Promise(resolve=>setTimeout(resolve,100));
+    return [settled,draws,lead,card.player.busy]
+   }finally{delete ctx.drawImage;proto.start=start}
+  }""",rows)
+  print(rows,result)
+  settled,draws,lead,busy=result
+  assert not busy and rows*30<=settled==draws<=rows*165 and lead>.02
  assert not errors, errors
  print('passed')

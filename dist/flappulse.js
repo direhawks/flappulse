@@ -1,4 +1,4 @@
-/* FlapPulse 0.2.0 | Sound sources, edited into short mono samples
+/* FlapPulse 0.2.1 | Sound sources, edited into short mono samples
 - 01 · [Amtrak Flipboard Philadelphia video](https://commons.wikimedia.org/wiki/File:Amtrak_Flipboard_Philadelphia_video.webm) · Jack Ramsdale Photography · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
 - 03 · [Trenton Transit Center Solari board video July 2026](https://commons.wikimedia.org/wiki/File:Trenton_Transit_Center_Solari_board_video_July_2026.webm) · 4300streetcar · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - 06 · [mab-bigboard-mono-lowcut.wav](https://freesound.org/people/mab/sounds/23025/) · mab · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
@@ -226,10 +226,10 @@ function still(str){for(let i=0;i<total;i++)draw(i,str[i],str[i],0)}
 const clips=[];
 function audioSetup(){
  if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();mainGain=ac.createGain();let lim=ac.createDynamicsCompressor();lim.threshold.value=-14;lim.ratio.value=5;mainGain.connect(lim);lim.connect(ac.destination);
- for(let str of raw){let bin=atob(str),v=new DataView(Uint8Array.from(bin,c=>c.charCodeAt(0)).buffer),set=[];for(let j=0;j<6;j++){let b=ac.createBuffer(1,2400,24000),a=b.getChannelData(0);for(let n=0;n<2400;n++)a[n]=v.getInt16(2*(j*2400+n),true)/32768;set.push(b)}clips.push(set)}}
+ {let str=raw[selected];let bin=atob(str),v=new DataView(Uint8Array.from(bin,c=>c.charCodeAt(0)).buffer),set=[];for(let j=0;j<6;j++){let b=ac.createBuffer(1,2400,24000),a=b.getChannelData(0);for(let n=0;n<2400;n++)a[n]=v.getInt16(2*(j*2400+n),true)/32768;set.push(b)}clips[selected]=set}}
  if(ac.state!=='running')ac.resume().catch(()=>{});mainGain.gain.value=c.volume/100
 }
-function strike(hits){
+function strike(hits,when){
  if(!ac||muted||+vol.value===0||!hits.length)return;
  let n=hits.length;
  for(let j=0;j<Math.min(n,6);j++){
@@ -237,8 +237,31 @@ function strike(hits){
  b.buffer=clips[selected][Math.floor(random(v)*6)];b.playbackRate.value=.965+random(v+9)*.07;
  g.gain.value=(.61+.22*random(v+88))*Math.min(1.45,Math.pow(n,.25))/Math.sqrt(Math.min(6,n));
  b.connect(g);if(ac.createStereoPanner){let p=ac.createStereoPanner();p.pan.value=(i%cols-(cols-1)/2)/Math.max(1,cols-1);g.connect(p);p.connect(mainGain)}else g.connect(mainGain);
- sources.add(b);b.onended=()=>sources.delete(b);b.start(ac.currentTime+j*.0015)
+ sources.add(b);b.onended=()=>sources.delete(b);b.start(when+j*.0015)
  }}
+// Queue short windows on the audio clock. A late paint cannot bunch up old hits.
+let soundTimer,audioOrigin;
+function queueSound(){
+ if(!playing||!ac||ac.state==='closed')return;
+ const now=ac.currentTime,elapsed=now-audioOrigin,buckets=new Map();
+ let more=false;
+ for(const s of run){
+  const hz=rate.value*s.tempo;
+  s.hit=Math.max(s.hit,Math.ceil(elapsed*hz-s.delay));
+  while(s.hit<=s.n){
+   const time=(s.hit+s.delay)/hz;
+   if(Math.floor(time*60)>=Math.floor((elapsed+.112)*60)){more=true;break}
+   const slot=Math.floor(time*60);
+   if(!buckets.has(slot))buckets.set(slot,{time,hits:[]});
+   const group=buckets.get(slot);
+   group.time=Math.min(group.time,time);
+   group.hits.push(s.i);
+   s.hit++;
+  }
+ }
+ for(const {time,hits} of buckets.values())strike(hits,audioOrigin+time);
+ if(more)soundTimer=setTimeout(queueSound,50)
+}
 const blank=Array(total).fill(' ');
 let current=blank,pending=blank,target=blank,phase='',reset=false;
 function begin(clear=false){
@@ -247,30 +270,34 @@ function begin(clear=false){
   if(current[i]===target[i])continue;
   const from=alpha.indexOf(current[i][0]),to=alpha.indexOf(target[i][0]);
   const n=(to-from+alpha.length)%alpha.length||1;
-  run.push({i,from,n,done:0,tempo:.96+.08*random(i+7),delay:random(i+39)*1.3+(i%c.columns)*.03+Math.floor(i/c.columns)*.04})
+  run.push({i,from,n,done:0,hit:1,tempo:.96+.08*random(i+7),delay:random(i+39)*1.3+(i%c.columns)*.03+Math.floor(i/c.columns)*.04})
  }
  if(!run.length)return;
- clock=0;stamp=performance.now();playing=true;raf=requestAnimationFrame(tick)
+ clock=0;stamp=performance.now();playing=true;
+ if(ac&&!muted&&c.volume){audioOrigin=ac.currentTime;queueSound()}
+ raf=requestAnimationFrame(tick)
 }
 function tick(now){
  if(!playing)return;
  clock+=Math.max(0,(now-stamp)/1000)*rate.value;stamp=now;
- const hits=[];let active=0;
+ let active=0;
  for(const s of run){
   if(s.done===s.n)continue;
   const i=s.i,pos=clock*s.tempo-s.delay;
   if(pos<0){active++;continue}
   const j=Math.min(s.n,Math.floor(pos));
-  if(j>s.done){hits.push(i);s.done=j}
+  // Dense boards display discrete steps. The previous cell already holds step zero.
+  if(total>1200&&j===s.done){active++;continue}
+  s.done=j;
   if(j===s.n){draw(i,target[i],target[i],0);continue}
   active++;
   const a=j?alpha[(s.from+j)%alpha.length]:current[i];
   const b=j+1===s.n?target[i]:alpha[(s.from+j+1)%alpha.length];
   draw(i,a,b,total>1200?0:Math.pow(pos-j,1.25))
  }
- strike(hits);
+
  if(active){raf=requestAnimationFrame(tick);return}
- current=target;playing=false;
+ clearTimeout(soundTimer);current=target;playing=false;
  if(phase==='clear'){reset=false;begin()}
  else if(current!==pending){begin(reset&&current.some(v=>v!==' '));reset=false}
 }
@@ -282,7 +309,7 @@ function show(value,animate=true,viaBlack=!c.direct){
 }
 
 return {show,get busy(){return playing},replay(){if(!muted&&c.volume)try{audioSetup()}catch{}if(!playing){if(c.direct){current=blank;still(current)}show(pending,true,!c.direct)}},
- stop(){playing=false;cancelAnimationFrame(raf);for(let source of sources)source.stop();ac?.close?.();cache.clear()}}
+ stop(){clearTimeout(soundTimer);playing=false;cancelAnimationFrame(raf);for(let source of sources)source.stop();ac?.close?.();cache.clear()}}
 }
 class FlapPulse extends HTMLElement{
  static getStubConfig(){return {type:'custom:flappulse-card',message:defaults.message}}
