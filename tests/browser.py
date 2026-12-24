@@ -53,6 +53,7 @@ with sync_playwright() as p:
   result=ev(r"""async rows=>{
    card.setConfig({group:'Frameless',rows,columns:100,speed:18,direct:true,
      message:Array(rows).fill('ABCDEFGHIJ'.repeat(3)).join('\n')});
+   if(card.value.replace(/ /g,'').length!==rows*30)throw Error('Incorrect board occupancy');
    const ctx=card.flaps.getContext('2d'),draw=ctx.drawImage;
    const proto=AudioBufferSourceNode.prototype,start=proto.start;
    let draws=0,lead=0;
