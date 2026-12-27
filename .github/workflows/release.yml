@@ -6,7 +6,10 @@ on:
 permissions:
   contents: read
 jobs:
+  regression:
+    uses: ./.github/workflows/check.yml
   publish:
+    needs: regression
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -22,5 +25,7 @@ jobs:
           version="$(cat VERSION)"
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           gh release create "v$version" dist/flappulse.js --target "$GITHUB_SHA" --title "FlapPulse $version" --notes-file RELEASE.md
+          gh release download "v$version" --pattern flappulse.js --dir verify
+          cmp dist/flappulse.js verify/flappulse.js
         env:
           GH_TOKEN: ${{ github.token }}
