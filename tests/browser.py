@@ -1,6 +1,7 @@
+import shutil
 from playwright.sync_api import sync_playwright
 with sync_playwright() as p:
- b=p.chromium.launch(executable_path='/usr/bin/google-chrome',headless=True)
+ b=p.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'),headless=True)
  page=b.new_page(viewport={'width':1050,'height':1000})
  errors=[]
  page.on('pageerror',lambda e: (errors.append(e),print(e)))
